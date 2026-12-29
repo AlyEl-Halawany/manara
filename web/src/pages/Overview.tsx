@@ -47,57 +47,100 @@ export default function Overview({ summary, onChange, go }: Props) {
 
   return (
     <>
-      <div className="topbar">
+      <div className="page-head">
         <div>
-          <h2>Fleet overview</h2>
-          <div className="sub">
-            {summary ? `${summary.devices} devices on record, ${summary.down} not answering` : "Loading"}
-          </div>
+          <div className="eyebrow">Fleet</div>
+          <h1>Overview</h1>
+          <p className="sub">
+            {summary
+              ? `${summary.devices} devices on record, ${summary.down} not answering. Findings are the checks that failed on the last scan.`
+              : "Loading the fleet."}
+          </p>
         </div>
-        <div className="row">
+        <div className="page-actions">
           <button className="btn" onClick={() => go("reports")}>Reports</button>
         </div>
       </div>
 
-      <div className="stats">
-        <Stat label="Devices" value={summary?.devices ?? 0} foot={`${summary?.printers ?? 0} printers, ${summary?.cameras ?? 0} cameras`} />
-        <Stat label="Not answering" value={summary?.down ?? 0} tone={summary && summary.down > 0 ? "alert" : "ok"} foot="at last scan" />
-        <Stat label="Open faults" value={summary?.open_faults ?? 0} tone={summary && summary.open_faults > 0 ? "warn" : "ok"} foot="tickets" />
-        <Stat label="Open findings" value={summary?.open_findings ?? 0} tone={summary && summary.open_findings > 0 ? "warn" : "ok"} foot={`${summary?.high_findings ?? 0} high severity`} />
-        <Stat label="Last scan" value={summary?.last_scan ? when(summary.last_scan.finished_at) : "-"} foot={summary?.last_scan?.target ?? "none yet"} small />
+      <div className="figures">
+        <Figure
+          label="Devices"
+          value={summary?.devices ?? 0}
+          foot={`${summary?.printers ?? 0} printers, ${summary?.cameras ?? 0} cameras`}
+        />
+        <Figure
+          label="Not answering"
+          value={summary?.down ?? 0}
+          tone={summary && summary.down > 0 ? "alert" : undefined}
+          foot="at last scan"
+        />
+        <Figure
+          label="Open faults"
+          value={summary?.open_faults ?? 0}
+          foot="tickets"
+        />
+        <Figure
+          label="Open findings"
+          value={summary?.open_findings ?? 0}
+          tone={summary && summary.open_findings > 0 ? "warn" : undefined}
+          foot={`${summary?.high_findings ?? 0} high severity`}
+        />
+        <Figure
+          label="Last scan"
+          value={summary?.last_scan ? when(summary.last_scan.finished_at) : "-"}
+          foot={summary?.last_scan?.target ?? "none yet"}
+          text
+        />
       </div>
 
-      <div className="grid-2">
-        <div className="panel">
-          <div className="panel-head">
-            <h3>Highest risk findings</h3>
-            <button className="link" onClick={() => go("findings")}>all {findings.length}</button>
+      <div className="split">
+        <section>
+          <div className="section-head">
+            <h2>Highest risk findings</h2>
+            <span className="aside">
+              {findings.length > 0 ? (
+                <button className="link-btn" onClick={() => go("findings")}>
+                  All {findings.length}
+                </button>
+              ) : null}
+            </span>
           </div>
-          <div className="panel-body">
-            {findings.length === 0 && <div className="empty">No open findings. Run a scan to check the network.</div>}
-            {findings.slice(0, 4).map((finding) => (
-              <div key={finding.id} className={"finding " + finding.severity}>
-                <div className="head">
-                  <strong>{finding.title}</strong>
-                  <span className={"badge " + finding.severity}>{finding.severity}</span>
-                </div>
-                <p className="mono dim">{finding.code} &middot; {finding.device_label ?? "unknown device"}</p>
-                <p>{finding.evidence}</p>
-              </div>
-            ))}
-            {high.length > 0 && (
-              <p className="hint">
-                {high.length} high severity finding{high.length === 1 ? "" : "s"} should be dealt with before the next audit.
-              </p>
-            )}
-          </div>
-        </div>
 
-        <div className="panel">
-          <div className="panel-head">
-            <h3>Run a scan</h3>
+          {findings.length === 0 && (
+            <div className="empty">No open findings. Run a scan to check the network.</div>
+          )}
+
+          {findings.slice(0, 4).map((finding) => (
+            <article key={finding.id} className="finding">
+              <div className="meta">
+                <div className="code">{finding.code}</div>
+                <div>{finding.device_label ?? "fleet-wide"}</div>
+              </div>
+              <div>
+                <h3>{finding.title}</h3>
+                <p className="evidence">{finding.evidence}</p>
+              </div>
+              <div className="aside">
+                <span className={"tag " + finding.severity}>{finding.severity}</span>
+              </div>
+            </article>
+          ))}
+
+          {high.length > 0 && (
+            <p className="hint">
+              {high.length} high severity finding{high.length === 1 ? "" : "s"} should be dealt
+              with before the next audit.
+            </p>
+          )}
+        </section>
+
+        <section>
+          <div className="section-head">
+            <h2>Run a scan</h2>
+            <span className="aside">{mode === "live" ? "This network" : "Simulator"}</span>
           </div>
-          <div className="panel-body">
+
+          <div style={{ paddingTop: 20 }}>
             <label className="field">
               <span>Mode</span>
               <select value={mode} onChange={(event) => setMode(event.target.value as "live" | "simulator")}>
@@ -108,6 +151,7 @@ export default function Overview({ summary, onChange, go }: Props) {
             <label className="field">
               <span>Target</span>
               <input
+                className="mono"
                 value={mode === "live" ? subnet : network?.simulator_subnet ?? "10.20.0.0/24"}
                 onChange={(event) => setSubnet(event.target.value)}
                 disabled={mode === "simulator"}
@@ -127,19 +171,25 @@ export default function Overview({ summary, onChange, go }: Props) {
                 <p className="hint mono">{status.step} ({status.done}/{status.total})</p>
               </>
             )}
-            {status?.error && <p className="hint" style={{ color: "var(--high)" }}>{status.error}</p>}
+            {status?.error && <p className="error">{status.error}</p>}
           </div>
-        </div>
+        </section>
       </div>
     </>
   );
 }
 
-function Stat({ label, value, foot, tone, small }: { label: string; value: number | string; foot?: string; tone?: string; small?: boolean }) {
+function Figure({ label, value, foot, tone, text }: {
+  label: string;
+  value: number | string;
+  foot?: string;
+  tone?: string;
+  text?: boolean;
+}) {
   return (
-    <div className="stat">
+    <div className="figure">
       <div className="label">{label}</div>
-      <div className={"value " + (tone ?? "")} style={small ? { fontSize: 18 } : undefined}>{value}</div>
+      <div className={["value", text ? "text" : "", tone ?? ""].filter(Boolean).join(" ")}>{value}</div>
       {foot && <div className="foot">{foot}</div>}
     </div>
   );

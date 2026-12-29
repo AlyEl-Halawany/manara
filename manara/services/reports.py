@@ -196,13 +196,25 @@ def technical_html(store: Store) -> str:
     escape = html.escape
     generated = datetime.now(timezone.utc).replace(microsecond=0).strftime("%d %b %Y, %H:%M UTC")
 
-    def table(headers: list[str], rows: list[list[str]], klass: str = "") -> str:
+    def table(headers: list[str], rows: list[list[str]], klass: str = "", cell_class=None) -> str:
         head = "".join(f"<th>{escape(str(h))}</th>" for h in headers)
         body = "".join(
-            "<tr>" + "".join(f"<td>{escape(str(cell))}</td>" for cell in row) + "</tr>"
+            "<tr>"
+            + "".join(
+                f'<td class="{cell_class(index, cell)}">{escape(str(cell))}</td>'
+                if cell_class and cell_class(index, cell)
+                else f"<td>{escape(str(cell))}</td>"
+                for index, cell in enumerate(row)
+            )
+            + "</tr>"
             for row in rows
         )
         return f'<table class="{klass}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+
+    def severity_class(index: int, cell) -> str:
+        if index != 1:
+            return ""
+        return "sev " + str(cell).lower()
 
     device_rows = [
         [
@@ -224,21 +236,48 @@ def technical_html(store: Store) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <title>Network device report</title>
 <style>
-  body {{ font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-         margin: 40px auto; max-width: 960px; color: #1a1d21; line-height: 1.5; }}
-  h1 {{ font-size: 26px; margin-bottom: 4px; }}
-  h2 {{ font-size: 17px; margin-top: 32px; border-bottom: 1px solid #d8dde3; padding-bottom: 6px; }}
-  .meta {{ color: #667085; font-size: 13px; }}
-  table {{ width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }}
-  th {{ text-align: left; background: #f2f4f7; font-weight: 600; }}
-  th, td {{ border: 1px solid #dfe3e8; padding: 6px 8px; vertical-align: top; }}
-  td:first-child {{ white-space: nowrap; }}
-  .high {{ color: #b42318; font-weight: 600; }}
-  ul {{ padding-left: 20px; }}
-  @media print {{ body {{ margin: 0; }} h2 {{ page-break-after: avoid; }} }}
+  :root {{
+    --ink: #16181a; --ink-2: #4e5459; --ink-3: #767d84;
+    --rule: #e3e4e6; --rule-soft: #eff0f1;
+  }}
+  body {{
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    margin: 0 auto; max-width: 900px; padding: 56px 40px 88px;
+    color: var(--ink); font-size: 14px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .mark {{ font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 16px; }}
+  h1 {{ font-size: 26px; font-weight: 600; letter-spacing: -0.018em; margin: 0 0 8px; }}
+  .meta {{ color: var(--ink-3); font-size: 12.5px; margin: 0; }}
+  h2 {{
+    font-size: 10.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-3);
+    font-weight: 600; border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin: 44px 0 0;
+  }}
+  p {{ margin: 14px 0 0; color: var(--ink-2); }}
+  table {{ width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12.5px; }}
+  th {{
+    text-align: left; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ink-3); font-weight: 600; padding: 0 14px 9px; border-bottom: 1px solid var(--rule);
+  }}
+  th:first-child {{ padding-left: 0; }}
+  td {{ padding: 10px 14px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }}
+  td:first-child {{ padding-left: 0; }}
+  .mono {{ font-family: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 11.5px; white-space: nowrap; }}
+  td.sev {{ font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }}
+  td.sev.high {{ color: #a0382c; }}
+  td.sev.medium {{ color: #8a6320; }}
+  td.sev.low {{ color: #39586f; }}
+  ul {{ margin: 14px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }}
+  li {{ margin-bottom: 6px; }}
+  @media print {{
+    body {{ padding: 0; max-width: none; }}
+    h2 {{ page-break-after: avoid; }}
+    tr {{ page-break-inside: avoid; }}
+  }}
 </style></head><body>
+<div class="mark">Manara</div>
 <h1>Network device report</h1>
-<p class="meta">Generated {generated} by Manara. {summary.devices} devices,
+<p class="meta">Generated {generated}. {summary.devices} devices,
 {summary.printers} printers, {summary.cameras} cameras, {summary.hosts} other hosts.</p>
 
 <h2>Scope and method</h2>
@@ -247,13 +286,13 @@ ONVIF and RTSP on cameras. Every check is read-only. Default credentials were tr
 against camera web interfaces, from the public factory-default list.</p>
 
 <h2>Fleet</h2>
-{table(["IP", "Host", "Type", "Model", "Location", "Holder", "Status"], device_rows)}
+{table(["IP", "Host", "Type", "Model", "Location", "Holder", "Status"], device_rows, cell_class=lambda i, c: "mono" if i == 0 else "")}
 
 <h2>Security findings</h2>
-{f'<p>No open findings.</p>' if not finding_rows else table(["Code", "Severity", "Device", "Finding", "Evidence"], finding_rows)}
+{f'<p>No open findings.</p>' if not finding_rows else table(["Code", "Severity", "Device", "Finding", "Evidence"], finding_rows, cell_class=lambda i, c: "mono" if i == 0 else severity_class(i, c))}
 
 <h2>Availability and faults</h2>
-{f'<p>No open fault tickets.</p>' if not fault_rows else table(["Device", "Opened", "Severity", "Title", "Open for"], fault_rows)}
+{f'<p>No open fault tickets.</p>' if not fault_rows else table(["Device", "Opened", "Severity", "Title", "Open for"], fault_rows, cell_class=lambda i, c: "mono" if i == 0 else "")}
 
 <h2>What this report does not cover</h2>
 <ul>

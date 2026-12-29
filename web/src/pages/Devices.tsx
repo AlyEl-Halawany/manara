@@ -23,19 +23,23 @@ export default function Devices({ onChange }: { onChange: () => void }) {
 
   return (
     <>
-      <div className="topbar">
+      <div className="page-head">
         <div>
-          <h2>Devices</h2>
-          <div className="sub">Everything discovery found, plus anything registered by hand.</div>
+          <div className="eyebrow">Inventory</div>
+          <h1>Devices</h1>
+          <p className="sub">
+            {devices.length} row{devices.length === 1 ? "" : "s"}. Everything discovery found, plus
+            anything registered by hand. Open a row to edit its record.
+          </p>
         </div>
-        <div className="row">
+        <div className="page-actions">
           <input
             style={{ width: 220 }}
             placeholder="Search IP, host, holder"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <select style={{ width: 160 }} value={kind} onChange={(event) => setKind(event.target.value)}>
+          <select style={{ width: 150 }} value={kind} onChange={(event) => setKind(event.target.value)}>
             {KINDS.map((item) => (
               <option key={item.id} value={item.id}>{item.label}</option>
             ))}
@@ -43,43 +47,52 @@ export default function Devices({ onChange }: { onChange: () => void }) {
         </div>
       </div>
 
-      <div className="panel">
-        <table>
-          <thead>
-            <tr>
-              <th>Status</th>
-              <th>Address</th>
-              <th>Host</th>
-              <th>Type</th>
-              <th>Model</th>
-              <th>Location</th>
-              <th>Holder</th>
-              <th>Seen</th>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Address</th>
+            <th>Host</th>
+            <th>Type</th>
+            <th>Model</th>
+            <th>Location</th>
+            <th>Holder</th>
+            <th className="right">Seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {devices.map((device) => (
+            <tr key={device.id} className="click" onClick={() => setSelected(device.id)}>
+              <td className="nowrap">
+                <span className={"dot " + (device.is_up ? "up" : "down")} />
+                <span className="dim">{device.is_up ? "up" : "down"}</span>
+              </td>
+              <td className="mono nowrap">{device.ip}</td>
+              <td>{device.hostname ?? <span className="dim">unknown</span>}</td>
+              <td className="muted">{device.kind}</td>
+              <td>{device.model ?? <span className="dim">-</span>}</td>
+              <td>{device.location ?? <span className="dim">unassigned</span>}</td>
+              <td>{device.holder ?? <span className="dim">-</span>}</td>
+              <td className="dim nowrap right tnum">{when(device.last_seen)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {devices.map((device) => (
-              <tr key={device.id} onClick={() => setSelected(device.id)}>
-                <td className="nowrap">
-                  <span className={"dot " + (device.is_up ? "up" : "down")} />
-                  <span className="dim">{device.is_up ? "up" : "down"}</span>
-                </td>
-                <td className="mono nowrap">{device.ip}</td>
-                <td>{device.hostname ?? <span className="dim">unknown</span>}</td>
-                <td><span className="badge kind">{device.kind}</span></td>
-                <td>{device.model ?? <span className="dim">-</span>}</td>
-                <td>{device.location ?? <span className="dim">unassigned</span>}</td>
-                <td>{device.holder ?? <span className="dim">-</span>}</td>
-                <td className="dim nowrap">{when(device.last_seen)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {devices.length === 0 && <div className="panel-body empty">Nothing here yet. Run a scan from the overview.</div>}
-      </div>
+          ))}
+        </tbody>
+      </table>
+      {devices.length === 0 && (
+        <div className="empty">Nothing here yet. Run a scan from the overview.</div>
+      )}
+      {devices.length > 0 && (
+        <div className="table-foot">
+          <span>{devices.length} devices shown</span>
+          <span>
+            {devices.filter((device) => device.is_up).length} answering &middot;{" "}
+            {devices.filter((device) => !device.is_up).length} not answering
+          </span>
+        </div>
+      )}
 
       {selected !== null && (
-        <DeviceDrawer
+        <DeviceSheet
           id={selected}
           onClose={() => setSelected(null)}
           onChanged={() => { onChange(); setSelected(selected); }}
@@ -89,7 +102,7 @@ export default function Devices({ onChange }: { onChange: () => void }) {
   );
 }
 
-function DeviceDrawer({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
+function DeviceSheet({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
   const [device, setDevice] = useState<DeviceDetail | null>(null);
   const [form, setForm] = useState({ location: "", holder: "", department: "", warranty_until: "", serial: "", notes: "" });
   const [saving, setSaving] = useState(false);
@@ -149,18 +162,31 @@ function DeviceDrawer({ id, onClose, onChanged }: { id: number; onClose: () => v
 
   return (
     <>
-      <div className="drawer-backdrop" onClick={onClose} />
-      <aside className="drawer">
-        <button className="btn ghost close" onClick={onClose}>Close</button>
-        <h2>{device.hostname ?? device.ip}</h2>
-        <div className="mono dim">
-          {device.ip} &middot; {device.kind} &middot; {device.is_up ? "answering" : "not answering"}
+      <div className="sheet-backdrop" onClick={onClose} />
+      <aside className="sheet">
+        <div className="sheet-head">
+          <div>
+            <h2>{device.hostname ?? device.ip}</h2>
+            <div className="meta">
+              {device.ip} &middot; {device.kind} &middot; {device.is_up ? "answering" : "not answering"}
+            </div>
+          </div>
+          <button className="btn sm" onClick={onClose}>Close</button>
         </div>
 
-        <div className="stats" style={{ marginTop: 18, gridTemplateColumns: "repeat(3, 1fr)" }}>
-          <div className="stat"><div className="label">Uptime</div><div className="value" style={{ fontSize: 20 }}>{device.uptime_pct ?? "-"}%</div></div>
-          <div className="stat"><div className="label">Downtime</div><div className="value" style={{ fontSize: 20 }}>{minutes(device.downtime_minutes)}</div></div>
-          <div className="stat"><div className="label">Open faults</div><div className="value" style={{ fontSize: 20 }}>{openFaults.length}</div></div>
+        <div className="figures tight" style={{ marginTop: 18 }}>
+          <div className="figure">
+            <div className="label">Uptime</div>
+            <div className="value">{device.uptime_pct ?? "-"}%</div>
+          </div>
+          <div className="figure">
+            <div className="label">Downtime</div>
+            <div className="value">{minutes(device.downtime_minutes)}</div>
+          </div>
+          <div className="figure">
+            <div className="label">Open faults</div>
+            <div className="value">{openFaults.length}</div>
+          </div>
         </div>
 
         <div className="section">
@@ -178,33 +204,38 @@ function DeviceDrawer({ id, onClose, onChanged }: { id: number; onClose: () => v
 
         <div className="section">
           <h4>Open ports</h4>
-          <table>
-            <thead><tr><th>Port</th><th>Service</th><th>Detail</th></tr></thead>
-            <tbody>
-              {device.services.map((service) => (
-                <tr key={service.port + service.proto} className="static">
-                  <td className="mono">{service.port}/{service.proto}</td>
-                  <td>{service.service}</td>
-                  <td className="dim">{service.detail ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {device.services.length === 0 && <div className="empty">No ports answered.</div>}
+          {device.services.length === 0 ? (
+            <div className="empty">No ports answered.</div>
+          ) : (
+            <table>
+              <thead><tr><th>Port</th><th>Service</th><th>Detail</th></tr></thead>
+              <tbody>
+                {device.services.map((service) => (
+                  <tr key={service.port + service.proto} className="static">
+                    <td className="mono nowrap">{service.port}/{service.proto}</td>
+                    <td>{service.service}</td>
+                    <td className="dim">{service.detail ?? "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
 
         <div className="section">
           <h4>Findings on this device</h4>
           {device.findings.length === 0 && <div className="empty">Clean.</div>}
           {device.findings.map((finding) => (
-            <div key={finding.id} className={"finding " + finding.severity}>
-              <div className="head">
-                <strong>{finding.title}</strong>
-                <span className={"badge " + finding.severity}>{finding.severity}</span>
+            <article key={finding.id} className="finding" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+              <div>
+                <h3>{finding.title}</h3>
+                <div className="meta" style={{ marginTop: 4 }}>{finding.code} &middot; {finding.status}</div>
+                <p className="evidence">{finding.evidence}</p>
               </div>
-              <p className="mono dim">{finding.code} &middot; {finding.status}</p>
-              <p>{finding.evidence}</p>
-            </div>
+              <div className="aside">
+                <span className={"tag " + finding.severity}>{finding.severity}</span>
+              </div>
+            </article>
           ))}
         </div>
 
@@ -212,33 +243,47 @@ function DeviceDrawer({ id, onClose, onChanged }: { id: number; onClose: () => v
           <h4>Faults</h4>
           {device.faults.length === 0 && <div className="empty">No tickets on this device.</div>}
           {device.faults.map((fault) => (
-            <div key={fault.id} className="finding" style={{ borderLeftColor: fault.status === "open" ? "var(--high)" : "var(--line)" }}>
-              <div className="head">
-                <strong>{fault.title}</strong>
-                <span className={"badge " + (fault.status === "open" ? fault.severity : "ok")}>{fault.status}</span>
-              </div>
-              <p className="dim">
-                opened {when(fault.opened_at)} by {fault.opened_by}
-                {fault.closed_at ? `, closed ${when(fault.closed_at)}` : ""}
-              </p>
-              {fault.detail && <p>{fault.detail}</p>}
-              {fault.resolution && <p className="fix">Resolution: {fault.resolution}</p>}
-              {fault.status === "open" && (
-                <div className="row" style={{ marginTop: 8 }}>
-                  <input placeholder="What fixed it?" value={resolution} onChange={(event) => setResolution(event.target.value)} />
-                  <button className="btn" onClick={() => closeFault(fault.id)}>Close ticket</button>
+            <article key={fault.id} className="finding" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+              <div>
+                <h3>{fault.title}</h3>
+                <div className="meta" style={{ marginTop: 4 }}>
+                  opened {when(fault.opened_at)} by {fault.opened_by}
+                  {fault.closed_at ? `, closed ${when(fault.closed_at)}` : ""}
                 </div>
-              )}
-            </div>
+                {fault.detail && <p>{fault.detail}</p>}
+                {fault.resolution && <p className="fix">{fault.resolution}</p>}
+                {fault.status === "open" && (
+                  <div className="row" style={{ marginTop: 10 }}>
+                    <input
+                      style={{ width: 200 }}
+                      placeholder="What fixed it?"
+                      value={resolution}
+                      onChange={(event) => setResolution(event.target.value)}
+                    />
+                    <button className="btn sm" onClick={() => closeFault(fault.id)}>Close ticket</button>
+                  </div>
+                )}
+              </div>
+              <div className="aside">
+                <span className={"tag " + (fault.status === "open" ? fault.severity : "quiet")}>
+                  {fault.status === "open" ? fault.severity : "closed"}
+                </span>
+              </div>
+            </article>
           ))}
-          <div className="row" style={{ marginTop: 8 }}>
-            <input placeholder="New fault, e.g. paper jam in tray 2" value={faultTitle} onChange={(event) => setFaultTitle(event.target.value)} />
-            <select style={{ width: 130 }} value={faultSeverity} onChange={(event) => setFaultSeverity(event.target.value)}>
+          <div className="row" style={{ marginTop: 14 }}>
+            <input
+              style={{ flex: 1 }}
+              placeholder="New fault, e.g. paper jam in tray 2"
+              value={faultTitle}
+              onChange={(event) => setFaultTitle(event.target.value)}
+            />
+            <select style={{ width: 120 }} value={faultSeverity} onChange={(event) => setFaultSeverity(event.target.value)}>
               <option value="low">low</option>
               <option value="medium">medium</option>
               <option value="high">high</option>
             </select>
-            <button className="btn" onClick={openFault}>Open ticket</button>
+            <button className="btn sm" onClick={openFault}>Open ticket</button>
           </div>
         </div>
 
@@ -246,20 +291,26 @@ function DeviceDrawer({ id, onClose, onChanged }: { id: number; onClose: () => v
           <h4>Handover log</h4>
           {device.handovers.length === 0 && <div className="empty">Never handed over.</div>}
           {device.handovers.map((entry) => (
-            <p key={entry.id} className="muted" style={{ margin: "0 0 6px" }}>
-              {when(entry.at)}: {entry.from_holder ?? "unassigned"} &rarr; <strong>{entry.to_holder}</strong>
-              {entry.note ? ` - ${entry.note}` : ""}
+            <p key={entry.id} className="handover">
+              <span className="dim">{when(entry.at)}</span> &nbsp;{entry.from_holder ?? "unassigned"} &rarr;{" "}
+              <strong>{entry.to_holder}</strong>
+              {entry.note ? <span className="dim"> - {entry.note}</span> : ""}
             </p>
           ))}
-          <div className="row" style={{ marginTop: 8 }}>
-            <input placeholder="Hand over to" value={handoverTo} onChange={(event) => setHandoverTo(event.target.value)} />
-            <button className="btn" onClick={handover}>Record</button>
+          <div className="row" style={{ marginTop: 12 }}>
+            <input
+              style={{ flex: 1 }}
+              placeholder="Hand over to"
+              value={handoverTo}
+              onChange={(event) => setHandoverTo(event.target.value)}
+            />
+            <button className="btn sm" onClick={handover}>Record</button>
           </div>
         </div>
 
         <div className="section">
           <h4>Edit asset record</h4>
-          <div className="grid-2" style={{ gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 16px" }}>
             <label className="field"><span>Location</span>
               <input value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} />
             </label>

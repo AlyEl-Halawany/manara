@@ -21,12 +21,15 @@ export default function Findings({ onChange }: { onChange: () => void }) {
 
   return (
     <>
-      <div className="topbar">
+      <div className="page-head">
         <div>
-          <h2>Security findings</h2>
-          <div className="sub">Read-only checks against the fleet. The evidence is what the probe saw.</div>
+          <div className="eyebrow">Security</div>
+          <h1>Findings</h1>
+          <p className="sub">
+            Read-only checks against the fleet. The evidence is what the probe saw, not a guess.
+          </p>
         </div>
-        <div className="row">
+        <div className="page-actions">
           <button className="btn ghost" onClick={() => setShowClosed(!showClosed)}>
             {showClosed ? "Open only" : "Include fixed and accepted"}
           </button>
@@ -37,34 +40,40 @@ export default function Findings({ onChange }: { onChange: () => void }) {
         const rows = findings.filter((finding) => finding.severity === severity);
         if (rows.length === 0) return null;
         return (
-          <div className="section" key={severity}>
-            <h4>{severity} severity ({rows.length})</h4>
+          <section key={severity}>
+            <div className="group-head">
+              <span className={"tag " + severity}>{severity}</span>
+              <span className="rule" />
+              <span className="count">{rows.length} finding{rows.length === 1 ? "" : "s"}</span>
+            </div>
             {rows.map((finding) => (
-              <div key={finding.id} className={"finding " + finding.severity}>
-                <div className="head">
-                  <div>
-                    <strong>{finding.title}</strong>
-                    <div className="mono dim" style={{ fontSize: 12, marginTop: 3 }}>
-                      {finding.code} &middot; {finding.device_label ?? "fleet-wide"} &middot; first seen{" "}
-                      {new Date(finding.first_seen).toLocaleDateString()}
-                    </div>
-                  </div>
-                  <div className="row" style={{ gap: 6 }}>
-                    {finding.status !== "open" && <span className="badge">{finding.status}</span>}
-                    <span className={"badge " + finding.severity}>{finding.severity}</span>
-                  </div>
+              <article key={finding.id} className="finding">
+                <div className="meta">
+                  <div className="code">{finding.code}</div>
+                  <div>{finding.device_label ?? "fleet-wide"}</div>
+                  <div>first seen {new Date(finding.first_seen).toLocaleDateString()}</div>
                 </div>
-                <p>{finding.evidence}</p>
-                <p className="fix">{finding.remediation}</p>
-                {finding.status === "open" && (
-                  <div className="row" style={{ marginTop: 8 }}>
-                    <button className="btn ghost" onClick={() => setStatus(finding.id, "accepted")}>Accept risk</button>
-                    <button className="btn ghost" onClick={() => setStatus(finding.id, "fixed")}>Mark fixed</button>
-                  </div>
-                )}
-              </div>
+                <div>
+                  <h3>{finding.title}</h3>
+                  <p className="evidence">{finding.evidence}</p>
+                  {finding.remediation && <p className="fix">{finding.remediation}</p>}
+                </div>
+                <div className="aside">
+                  {finding.status !== "open" && <span className="tag quiet">{finding.status}</span>}
+                  {finding.status === "open" && (
+                    <div className="row" style={{ gap: 14 }}>
+                      <button className="link-btn" onClick={() => setStatus(finding.id, "accepted")}>
+                        Accept risk
+                      </button>
+                      <button className="link-btn" onClick={() => setStatus(finding.id, "fixed")}>
+                        Mark fixed
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
             ))}
-          </div>
+          </section>
         );
       })}
 

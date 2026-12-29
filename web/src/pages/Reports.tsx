@@ -11,60 +11,93 @@ export default function Reports() {
 
   return (
     <>
-      <div className="topbar">
+      <div className="page-head">
         <div>
-          <h2>Reports</h2>
-          <div className="sub">Generated from the database on request, so they always match the dashboard.</div>
+          <div className="eyebrow">Output</div>
+          <h1>Reports</h1>
+          <p className="sub">
+            Generated from the database on request, so they always match the dashboard.
+          </p>
+        </div>
+        <div className="page-actions">
+          <button className="btn" onClick={() => setPreview(!preview)}>
+            {preview ? "Hide printable report" : "View printable report"}
+          </button>
         </div>
       </div>
 
-      <div className="grid-2">
-        <div className="panel">
-          <div className="panel-head"><h3>Download</h3></div>
-          <div className="panel-body">
-            <p className="muted">
-              The inventory is one row per device, ready for Excel. The technical report is the same
-              document an auditor would read: scope, method, findings and what was not checked.
-            </p>
-            <div className="row">
-              <a className="btn" href="/api/reports/inventory.csv">Inventory (CSV)</a>
-              <a className="btn" href="/api/reports/faults.csv">Fault log (CSV)</a>
-              <a className="btn" href="/api/reports/technical.md">Technical report (Markdown)</a>
-              <button className="btn primary" onClick={() => setPreview(!preview)}>
-                {preview ? "Hide" : "View"} printable report
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-head"><h3>Scan history</h3></div>
-          <table>
-            <thead><tr><th>When</th><th>Target</th><th>Mode</th><th>Hosts</th><th>New</th></tr></thead>
-            <tbody>
-              {scans.map((scan) => (
-                <tr key={scan.id} className="static">
-                  <td className="dim nowrap">{new Date(scan.started_at).toLocaleString()}</td>
-                  <td className="mono">{scan.target}</td>
-                  <td>{scan.mode}</td>
-                  <td>{scan.hosts_seen}</td>
-                  <td>{scan.devices_new}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {scans.length === 0 && <div className="panel-body empty">No scans yet.</div>}
-        </div>
+      <div className="section-head">
+        <h2>Download</h2>
+        <span className="aside">four files</span>
       </div>
+      <a className="download" href="/api/reports/inventory.csv">
+        <span>
+          <span className="name">Inventory</span>
+          <span className="desc">One row per device, ready for Excel.</span>
+        </span>
+        <span className="fmt">CSV</span>
+      </a>
+      <a className="download" href="/api/reports/faults.csv">
+        <span>
+          <span className="name">Fault log</span>
+          <span className="desc">Every ticket, when it opened and what fixed it.</span>
+        </span>
+        <span className="fmt">CSV</span>
+      </a>
+      <a className="download" href="/api/reports/technical.md">
+        <span>
+          <span className="name">Technical report</span>
+          <span className="desc">Scope, method, findings and what was not checked.</span>
+        </span>
+        <span className="fmt">Markdown</span>
+      </a>
+      <button className="download" onClick={() => setPreview(!preview)}>
+        <span>
+          <span className="name">Printable report</span>
+          <span className="desc">The same document as a page an auditor can read.</span>
+        </span>
+        <span className="fmt">{preview ? "Hide" : "View"}</span>
+      </button>
+
+      <div className="section-head" style={{ marginTop: 44 }}>
+        <h2>Scan history</h2>
+        <span className="aside">{scans.length} run{scans.length === 1 ? "" : "s"}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Started</th>
+            <th>Target</th>
+            <th>Mode</th>
+            <th className="right">Hosts seen</th>
+            <th className="right">New devices</th>
+            <th>Finished</th>
+          </tr>
+        </thead>
+        <tbody>
+          {scans.map((scan) => (
+            <tr key={scan.id} className="static">
+              <td className="dim nowrap">{new Date(scan.started_at).toLocaleString()}</td>
+              <td className="mono">{scan.target}</td>
+              <td className="muted">{scan.mode}</td>
+              <td className="right tnum">{scan.hosts_seen}</td>
+              <td className="right tnum">{scan.devices_new}</td>
+              <td className="dim nowrap">{scan.finished_at ? new Date(scan.finished_at).toLocaleString() : "-"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {scans.length === 0 && <div className="empty">No scans yet.</div>}
 
       {preview && (
-        <div className="panel" style={{ marginTop: 16 }}>
-          <div className="panel-head"><h3>Printable technical report</h3></div>
-          <iframe
-            title="Technical report"
-            src="/api/reports/technical.html"
-            style={{ width: "100%", height: 720, border: 0, background: "#fff", borderRadius: 8 }}
-          />
+        <div style={{ marginTop: 44 }}>
+          <div className="section-head">
+            <h2>Printable technical report</h2>
+            <span className="aside">
+              <a href="/api/reports/technical.html" target="_blank" rel="noreferrer">Open on its own</a>
+            </span>
+          </div>
+          <iframe className="preview" title="Technical report" src="/api/reports/technical.html" />
         </div>
       )}
     </>

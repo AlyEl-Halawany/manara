@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, Summary } from "./api";
+import { api, Summary, when } from "./api";
 import Overview from "./pages/Overview";
 import Devices from "./pages/Devices";
 import Faults from "./pages/Faults";
@@ -61,39 +61,36 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="rail">
-        <div className="brand">
-          <h1>Manara</h1>
-          <p>Device fleet</p>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div className="wordmark">
+            Manara<span>Device fleet</span>
+          </div>
+          <nav className="nav">
+            {PAGES.map((item) => {
+              const count = badgeFor(item.id);
+              return (
+                <button
+                  key={item.id}
+                  className={page === item.id ? "active" : ""}
+                  onClick={() => setPage(item.id)}
+                >
+                  {item.label}
+                  {count !== null && count !== undefined && <span className="nav-count">{count}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="masthead-status">
+            {summary?.last_scan
+              ? `Last scan ${when(summary.last_scan.finished_at)}`
+              : "No scan yet"}
+          </div>
         </div>
-        <nav className="nav">
-          {PAGES.map((item) => {
-            const count = badgeFor(item.id);
-            return (
-              <button
-                key={item.id}
-                className={page === item.id ? "active" : ""}
-                onClick={() => setPage(item.id)}
-              >
-                <span>{item.label}</span>
-                {count !== null && count !== undefined && (
-                  <span className={"count" + (count > 0 && item.id !== "devices" ? " alert" : "")}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="rail-foot">
-          {summary?.last_scan
-            ? `Last scan ${summary.last_scan.mode}`
-            : "No scan yet"}
-        </div>
-      </aside>
+      </header>
 
-      <main className="main">
-        {error && <div className="panel panel-body">Cannot reach the API: {error}</div>}
+      <main className="page">
+        {error && <div className="notice">Cannot reach the API: {error}</div>}
         {page === "overview" && <Overview summary={summary} onChange={refresh} go={setPage} />}
         {page === "devices" && <Devices onChange={refresh} />}
         {page === "faults" && <Faults onChange={refresh} />}
