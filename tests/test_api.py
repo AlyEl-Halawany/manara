@@ -160,3 +160,34 @@ def test_a_closed_ticket_cannot_be_closed_again(client):
     stored = next(f for f in detail["faults"] if f["id"] == fault["id"])
     assert stored["closed_at"] == closed_at
     assert stored["resolution"] == "Replaced"
+
+
+def test_handover_does_not_need_the_device_id_in_the_body(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    client.patch(f"/api/devices/{device['id']}", json={"holder": "Sara"})
+    response = client.post(f"/api/devices/{device['id']}/handover", json={"to_holder": "Facilities"})
+    assert response.status_code == 201
+    assert response.json()["from_holder"] == "Sara"
+    assert client.get(f"/api/devices/{device['id']}").json()["holder"] == "Facilities"
+
+
+def test_handover_to_nobody_is_rejected(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    response = client.post(f"/api/devices/{device['id']}/handover", json={"to_holder": "   "})
+    assert response.status_code == 422
+
+
+def test_registering_a_device_needs_a_real_address(client):
+    for bad in ("not-an-ip", "10.20.0.256", "", "10.20.0.11/24"):
+        response = client.post("/api/devices", json={"ip": bad, "kind": "printer"})
+        assert response.status_code == 422, bad
+    assert client.post("/api/devices", json={"ip": " 10.20.0.90 "}).status_code == 201
+
+
+def test_a_ticket_needs_a_title(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    assert client.post("/api/faults", json={"device_id": device["id"], "title": ""}).status_code == 422
+    assert client.post("/api/faults", json={"device_id": device["id"], "title": "  "}).status_code == 422
