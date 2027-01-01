@@ -186,6 +186,20 @@ This is the whole procedure, and it takes about five minutes:
 If your router is a mesh system that hands out addresses on several subnets, scan each one:
 `python -m manara scan --subnet 192.168.1.0/24`.
 
+## Quality assurance
+
+The testing record for this version is kept with the code:
+
+- [Test plan](docs/qa/test-plan.md): scope, approach, environment, entry and exit
+  criteria, risks, and what was deliberately left untested.
+- [Test cases](docs/qa/test-cases.md): 52 cases, each with the steps and the result it
+  actually produced.
+- [Defect log](docs/qa/defect-log.md): nine defects found by running the application,
+  with the fix, the regression test and the retest.
+
+Nine defects were found and fixed in that round. Each fix has a test that fails without
+it, and the areas where nothing broke are listed with what was covered.
+
 ## Layout
 
 ```
