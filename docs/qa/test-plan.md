@@ -52,8 +52,9 @@ Three layers, cheapest first:
    nothing answers was used to make devices go down on purpose, and a second scan to
    bring them back.
 3. **Automated tests for the gaps the first two layers exposed.** Each defect fixed in
-   this round has a regression test, and the two report helpers that nothing called
-   before now have tests of their own.
+   this round has a regression test. The report cells and the security checks that no
+   test reached before now have tests of their own: `tests/test_reports.py` and
+   `tests/test_security.py`.
 
 A defect is only written down here if it was reproduced. The areas where nothing broke
 are listed in the test cases with what was covered, so "no defects" reads as "this was
