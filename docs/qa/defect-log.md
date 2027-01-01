@@ -180,6 +180,10 @@ Recorded so that "no defects" reads as "this was tried":
   on, the whole down-and-recover cycle with scanner tickets opened and auto-closed.
 - **Findings.** Status changes, invalid status, unknown finding, and that an accepted
   finding survives a rescan instead of being replaced.
+- **The security checks themselves.** The simulator cannot reach every branch: no fake
+  camera answers without authentication, so CAM-003 was only covered by reading the code
+  until this round. It now has canned-response tests, along with the digest path, the
+  basic path and the "no challenge" case (`tests/test_security.py`).
 - **Report escaping outside the CSV.** A hostname of `<script>alert(1)</script>` is
   escaped in the HTML report, and a pipe inside a value does not break the Markdown
   table.
