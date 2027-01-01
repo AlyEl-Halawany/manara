@@ -273,13 +273,26 @@ class Store:
         return self._fault(fault_id)
 
     def close_fault(self, fault_id: int, resolution: str) -> Optional[Fault]:
+        """Close an open ticket. Returns None when there is no such ticket.
+
+        The WHERE clause keeps a second close from moving closed_at, so the
+        downtime of a ticket cannot change once it has been closed.
+        """
         with self.db.session() as conn:
             conn.execute(
                 "UPDATE faults SET status = 'closed', closed_at = ?, resolution = ?"
                 " WHERE id = ? AND status = 'open'",
                 (now_iso(), resolution, fault_id),
             )
-        return self._fault(fault_id)
+        return self.get_fault(fault_id)
+
+    def get_fault(self, fault_id: int) -> Optional[Fault]:
+        row = self.db.one(
+            "SELECT f.*, coalesce(d.hostname || ' / ' || d.ip, d.ip) AS device_label FROM faults f"
+            " JOIN devices d ON d.id = f.device_id WHERE f.id = ?",
+            (fault_id,),
+        )
+        return _row_to_fault(row) if row else None
 
     def auto_close_faults(self, device_id: int, resolution: str) -> int:
         with self.db.session() as conn:

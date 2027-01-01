@@ -138,3 +138,25 @@ def test_network_endpoint_reports_something_scanable(client):
     body = client.get("/api/network").json()
     assert "/" in body["subnet"]
     assert body["simulator_subnet"] == "10.20.0.0/24"
+
+
+def test_closing_a_ticket_that_does_not_exist_is_a_404(client):
+    response = client.post("/api/faults/9999/close", json={"resolution": "gone"})
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No such fault"
+
+
+def test_a_closed_ticket_cannot_be_closed_again(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    fault = client.post("/api/faults", json={"device_id": device["id"], "title": "Toner"}).json()
+    first = client.post(f"/api/faults/{fault['id']}/close", json={"resolution": "Replaced"})
+    assert first.status_code == 200
+    closed_at = first.json()["closed_at"]
+
+    again = client.post(f"/api/faults/{fault['id']}/close", json={"resolution": "Something else"})
+    assert again.status_code == 409
+    detail = client.get(f"/api/devices/{device['id']}").json()
+    stored = next(f for f in detail["faults"] if f["id"] == fault["id"])
+    assert stored["closed_at"] == closed_at
+    assert stored["resolution"] == "Replaced"
