@@ -25,6 +25,19 @@ INVENTORY_COLUMNS = [
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
+# A cell that starts with one of these is a formula to Excel and LibreOffice,
+# so a device location of =HYPERLINK("http://...") would be executed by the
+# reader of the report rather than shown to them. Prefixing a quote keeps the
+# text visible and stops it being evaluated.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_cell(value):
+    """Defuse a spreadsheet formula in a text cell."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
 
 def inventory_rows(store: Store) -> list[dict]:
     rows = []
@@ -59,8 +72,13 @@ def inventory_csv(store: Store) -> str:
     writer = csv.DictWriter(buffer, fieldnames=INVENTORY_COLUMNS, lineterminator="\n")
     writer.writeheader()
     for row in inventory_rows(store):
-        writer.writerow(row)
+        writer.writerow({key: csv_cell(value) for key, value in row.items()})
     return buffer.getvalue()
+
+
+def _uptime(value) -> str:
+    """A device with no availability samples has no uptime, which is not 0%."""
+    return "-" if value is None else f"{value}%"
 
 
 def _table(headers: list[str], rows: list[list[str]]) -> str:
@@ -127,7 +145,7 @@ def technical_report(store: Store) -> str:
                     device.location or "-",
                     device.holder or "-",
                     "up" if device.is_up else "down",
-                    f"{store.uptime_pct(device.id) or 0}%",
+                    _uptime(store.uptime_pct(device.id)),
                 ]
                 for device in devices
             ],
@@ -312,8 +330,10 @@ def fault_log_csv(store: Store) -> str:
                      "open_minutes", "resolution", "opened_by"])
     for fault in store.list_faults():
         writer.writerow([
-            fault.id, fault.device_label or fault.device_id, fault.title, fault.severity,
-            fault.status, fault.opened_at, fault.closed_at or "", open_minutes(fault),
-            fault.resolution or "", fault.opened_by,
+            csv_cell(fault.id), csv_cell(fault.device_label or fault.device_id),
+            csv_cell(fault.title), csv_cell(fault.severity), csv_cell(fault.status),
+            csv_cell(fault.opened_at), csv_cell(fault.closed_at or ""),
+            csv_cell(open_minutes(fault)), csv_cell(fault.resolution or ""),
+            csv_cell(fault.opened_by),
         ])
     return buffer.getvalue()
