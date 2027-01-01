@@ -138,3 +138,56 @@ def test_network_endpoint_reports_something_scanable(client):
     body = client.get("/api/network").json()
     assert "/" in body["subnet"]
     assert body["simulator_subnet"] == "10.20.0.0/24"
+
+
+def test_closing_a_ticket_that_does_not_exist_is_a_404(client):
+    response = client.post("/api/faults/9999/close", json={"resolution": "gone"})
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No such fault"
+
+
+def test_a_closed_ticket_cannot_be_closed_again(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    fault = client.post("/api/faults", json={"device_id": device["id"], "title": "Toner"}).json()
+    first = client.post(f"/api/faults/{fault['id']}/close", json={"resolution": "Replaced"})
+    assert first.status_code == 200
+    closed_at = first.json()["closed_at"]
+
+    again = client.post(f"/api/faults/{fault['id']}/close", json={"resolution": "Something else"})
+    assert again.status_code == 409
+    detail = client.get(f"/api/devices/{device['id']}").json()
+    stored = next(f for f in detail["faults"] if f["id"] == fault["id"])
+    assert stored["closed_at"] == closed_at
+    assert stored["resolution"] == "Replaced"
+
+
+def test_handover_does_not_need_the_device_id_in_the_body(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    client.patch(f"/api/devices/{device['id']}", json={"holder": "Sara"})
+    response = client.post(f"/api/devices/{device['id']}/handover", json={"to_holder": "Facilities"})
+    assert response.status_code == 201
+    assert response.json()["from_holder"] == "Sara"
+    assert client.get(f"/api/devices/{device['id']}").json()["holder"] == "Facilities"
+
+
+def test_handover_to_nobody_is_rejected(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    response = client.post(f"/api/devices/{device['id']}/handover", json={"to_holder": "   "})
+    assert response.status_code == 422
+
+
+def test_registering_a_device_needs_a_real_address(client):
+    for bad in ("not-an-ip", "10.20.0.256", "", "10.20.0.11/24"):
+        response = client.post("/api/devices", json={"ip": bad, "kind": "printer"})
+        assert response.status_code == 422, bad
+    assert client.post("/api/devices", json={"ip": " 10.20.0.90 "}).status_code == 201
+
+
+def test_a_ticket_needs_a_title(client):
+    scan(client)
+    device = client.get("/api/devices").json()[0]
+    assert client.post("/api/faults", json={"device_id": device["id"], "title": ""}).status_code == 422
+    assert client.post("/api/faults", json={"device_id": device["id"], "title": "  "}).status_code == 422

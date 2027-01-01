@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import ipaddress
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 DeviceKind = Literal["printer", "camera", "host", "unknown"]
 Severity = Literal["low", "medium", "high"]
@@ -117,6 +118,18 @@ class DeviceCreate(BaseModel):
     warranty_until: Optional[str] = None
     notes: Optional[str] = None
 
+    @field_validator("ip")
+    @classmethod
+    def _an_address_we_can_scan(cls, value: str) -> str:
+        """Discovery, downtime and the reports all key off the address, so a
+        typo here would leave a row nothing can ever match."""
+        value = value.strip()
+        try:
+            ipaddress.IPv4Address(value)
+        except ValueError:
+            raise ValueError(f"{value!r} is not an IPv4 address") from None
+        return value
+
 
 class FaultCreate(BaseModel):
     device_id: int
@@ -124,15 +137,34 @@ class FaultCreate(BaseModel):
     detail: Optional[str] = None
     severity: Severity = "medium"
 
+    @field_validator("title")
+    @classmethod
+    def _a_ticket_needs_a_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("a ticket needs a title")
+        return value
+
 
 class FaultClose(BaseModel):
     resolution: str
 
 
 class HandoverCreate(BaseModel):
-    device_id: int
+    """A handover. The device comes from the path; device_id is accepted so a
+    client that sends it anyway is not rejected."""
+
+    device_id: Optional[int] = None
     to_holder: str
     note: Optional[str] = None
+
+    @field_validator("to_holder")
+    @classmethod
+    def _a_handover_needs_a_holder(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("a handover needs a holder")
+        return value
 
 
 class FindingPatch(BaseModel):

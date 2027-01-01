@@ -123,9 +123,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.post("/api/faults/{fault_id}/close", response_model=Fault)
     def close_fault(fault_id: int, payload: FaultClose) -> Fault:
-        fault = store.close_fault(fault_id, payload.resolution)
-        if fault is None:
+        existing = store.get_fault(fault_id)
+        if existing is None:
             raise HTTPException(status_code=404, detail="No such fault")
+        if existing.status == "closed":
+            raise HTTPException(status_code=409, detail="This ticket is already closed")
+        fault = store.close_fault(fault_id, payload.resolution)
+        assert fault is not None  # the row was just read
         return fault
 
     @app.get("/api/faults/downtime")
