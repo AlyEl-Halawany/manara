@@ -177,7 +177,7 @@ function DeviceSheet({ id, onClose, onChanged }: { id: number; onClose: () => vo
         <div className="figures tight" style={{ marginTop: 18 }}>
           <div className="figure">
             <div className="label">Uptime</div>
-            <div className="value">{device.uptime_pct ?? "-"}%</div>
+            <div className="value">{device.uptime_pct === null ? "-" : `${device.uptime_pct}%`}</div>
           </div>
           <div className="figure">
             <div className="label">Downtime</div>

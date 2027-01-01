@@ -14,6 +14,7 @@ export default function Overview({ summary, onChange, go }: Props) {
   const [mode, setMode] = useState<"simulator" | "live">("simulator");
   const [subnet, setSubnet] = useState("");
   const [status, setStatus] = useState<ScanStatus | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -29,17 +30,49 @@ export default function Overview({ summary, onChange, go }: Props) {
 
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
 
-  const start = async () => {
-    await api.startScan(mode, mode === "live" ? subnet : undefined);
-    setStatus({ running: true, step: "Starting", done: 0, total: 0, error: null, scan_id: null });
+  // Follow a scan that is already under way, wherever it was started from.
+  useEffect(() => {
+    api.scanStatus()
+      .then((current) => {
+        setStatus(current);
+        if (current.running) watch();
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const watch = () => {
+    if (timer.current) window.clearInterval(timer.current);
     timer.current = window.setInterval(async () => {
       const current = await api.scanStatus();
       setStatus(current);
       if (!current.running && timer.current) {
         window.clearInterval(timer.current);
+        timer.current = null;
         onChange();
       }
     }, 600);
+  };
+
+  const start = async () => {
+    setProblem(null);
+    try {
+      await api.startScan(mode, mode === "live" ? subnet : undefined);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setProblem(
+        message.includes("409")
+          ? "A scan is already running. The progress below is that scan."
+          : "The scan could not be started.",
+      );
+      const current = await api.scanStatus().catch(() => null);
+      if (current) {
+        setStatus(current);
+        if (current.running) watch();
+      }
+      return;
+    }
+    setStatus({ running: true, step: "Starting", done: 0, total: 0, error: null, scan_id: null });
+    watch();
   };
 
   const high = findings.filter((finding) => finding.severity === "high");
@@ -171,6 +204,7 @@ export default function Overview({ summary, onChange, go }: Props) {
                 <p className="hint mono">{status.step} ({status.done}/{status.total})</p>
               </>
             )}
+            {problem && <p className="error">{problem}</p>}
             {status?.error && <p className="error">{status.error}</p>}
           </div>
         </section>
